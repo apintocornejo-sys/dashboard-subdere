@@ -314,6 +314,28 @@ body.modo-reunion .solo-modo-reunion { display:block; }
 .indicador-neutro .name { color:#E8DCCB !important; }
 .profesional-card { cursor:pointer; transition:transform .12s, box-shadow .12s; }
 .profesional-card:hover { transform:translateY(-2px); box-shadow:0 3px 10px rgba(0,0,0,0.3); }
+
+/* Podio: proyectos En Revisión URS por profesional */
+.podio { grid-column:1/-1; }
+.podio-total { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; background:rgba(0,0,0,0.25); border-radius:10px; padding:10px 16px; margin-bottom:10px; }
+.podio-total span { font-size:1.8rem; font-weight:800; color:#fff; margin-right:4px; }
+.podio-lider { font-size:0.85rem; opacity:.85; } .podio-lider b { color:#FFD45C; }
+.podio-escenario { display:flex; justify-content:center; align-items:flex-end; gap:16px; margin:22px 0 14px; }
+.podio-col { width:min(210px,30%); display:flex; flex-direction:column; align-items:center; text-align:center; cursor:pointer; transition:transform .12s; }
+.podio-col:hover { transform:translateY(-3px); }
+.podio-avatar { width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; color:#1b2340; border:3px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.4); background:#9FB8E8; }
+.podio-avatar.chico { width:30px; height:30px; font-size:.7rem; border-width:2px; flex:none; }
+.podio-nombre { font-weight:700; font-size:1rem; margin-top:6px; line-height:1.15; word-break:break-word; }
+.podio-num { font-size:2.2rem; font-weight:800; line-height:1.1; }
+.podio-base { width:100%; border-radius:10px 10px 0 0; display:flex; justify-content:center; align-items:flex-start; padding-top:8px; font-size:1.7rem; font-weight:800; color:#fff; }
+.podio-col.rango-1 .podio-avatar { background:#F5B700; } .podio-col.rango-1 .podio-base { background:linear-gradient(180deg,#F5B700,#7a5c10); }
+.podio-col.rango-2 .podio-avatar { background:#C7D0E2; } .podio-col.rango-2 .podio-base { background:linear-gradient(180deg,#B8C2D6,#4c5878); }
+.podio-col.rango-3 .podio-avatar { background:#D49A62; } .podio-col.rango-3 .podio-base { background:linear-gradient(180deg,#C98B54,#6b4426); }
+.podio-col.expandido .podio-base { outline:2px solid #fff; outline-offset:2px; }
+.podio-fila { display:grid; grid-template-columns:34px 34px minmax(120px,200px) 1fr 30px; gap:10px; align-items:center; background:rgba(255,255,255,0.07); border-radius:10px; padding:8px 14px; margin-top:6px; cursor:pointer; }
+.podio-fila.expandido { outline:2px solid #fff; }
+.podio-barra { height:10px; border-radius:5px; background:rgba(255,255,255,0.12); overflow:hidden; } .podio-barra i { display:block; height:100%; background:#4C8DF0; }
+@media (max-width:700px){ .podio-escenario{gap:8px} .podio-nombre{font-size:.8rem} .podio-num{font-size:1.6rem} .podio-fila{grid-template-columns:28px 30px 1fr 28px} .podio-barra{display:none} }
 .profesional-card.expandido { outline:2px solid #fff; outline-offset:1px; }
 .profesional-card .name { line-height:1.15; word-break:break-word; }
 .profesional-detalle-panel { margin-top:14px; background:rgba(0,0,0,0.2); border-radius:8px; padding:12px 14px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -2111,21 +2133,41 @@ function renderProfesionalRevision() {
     return;
   }
 
-  el.innerHTML = filas.map(([nombre, n]) => {
-    return `
-    <div class="profesional-card${nombre === 'Sin asignar' ? ' sin-asignar' : ''}${profesionalExpandido === nombre ? ' expandido' : ''}" onclick="toggleProfesionalDetalle(${accesoEsc(JSON.stringify(nombre))})">
-      <div class="num">${numeroReloj(n)}</div>
-      <div class="name">${accesoEsc(nombre)}</div>
-    </div>
-  `;
-  }).join('');
+  const total = filas.reduce((s, f) => s + f[1], 0);
+  const max = filas[0][1];
+  const rangos = [];
+  let rAnt = null, rPos = 0;
+  filas.forEach((f, i) => { if (f[1] !== rAnt) { rPos = i + 1; rAnt = f[1]; } rangos.push(rPos); });
+  const iniciales = nombre => nombre.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const top = filas.slice(0, 3).map(([nombre, n], i) => ({ nombre, n, r: rangos[i] }));
+  const orden = top.length === 3 ? [top[1], top[0], top[2]] : top;
+  const clic = nombre => `onclick="toggleProfesionalDetalle(${accesoEsc(JSON.stringify(nombre))})"`;
+  const columna = o => `
+    <div class="podio-col rango-${Math.min(o.r, 3)}${o.nombre === 'Sin asignar' ? ' sin-asignar' : ''}${profesionalExpandido === o.nombre ? ' expandido' : ''}" ${clic(o.nombre)}>
+      <div class="podio-avatar">${accesoEsc(iniciales(o.nombre))}</div>
+      <div class="podio-nombre">${accesoEsc(o.nombre)}</div>
+      <div class="podio-num">${o.n}</div>
+      <div class="podio-base" style="height:${50 + Math.round(130 * o.n / max)}px"><span>${o.r}º</span></div>
+    </div>`;
+  const resto = filas.slice(3).map(([nombre, n], i) => `
+    <div class="podio-fila${profesionalExpandido === nombre ? ' expandido' : ''}" ${clic(nombre)}>
+      <b>${rangos[i + 3]}º</b><span class="podio-avatar chico">${accesoEsc(iniciales(nombre))}</span>
+      <span class="podio-fila-nombre">${accesoEsc(nombre)}</span>
+      <div class="podio-barra"><i style="width:${Math.round(100 * n / max)}%"></i></div><b>${n}</b>
+    </div>`).join('');
+  el.innerHTML = `<div class="podio">
+    <div class="podio-total"><div><span>${total}</span> en revisión URS</div>
+      <div class="podio-lider">Líder: <b>${accesoEsc(filas[0][0])}</b> · ${Math.round(100 * filas[0][1] / total)}% de la carga</div></div>
+    <div class="podio-escenario">${orden.map(columna).join('')}</div>
+    ${resto}
+  </div>`;
 
   if (profesionalExpandido && proyectosPorProfesional[profesionalExpandido]) {
     const lista = [...proyectosPorProfesional[profesionalExpandido]]
       .sort((a, b) => (Number(b.dias_en_estado) || 0) - (Number(a.dias_en_estado) || 0));
     detalleEl.innerHTML = `
       <div class="profesional-detalle-panel">
-        <h3>Proyectos "En Revisión URS" — ${profesionalExpandido} (${lista.length})</h3>
+        <h3>Proyectos "En Revisión URS" — ${accesoEsc(profesionalExpandido)} (${lista.length})</h3>
         <table class="profesional-detalle-tabla">
           <thead><tr><th>Días</th><th></th><th>ID</th><th>Proyecto</th><th>Comuna</th><th>Programa</th></tr></thead>
           <tbody>
