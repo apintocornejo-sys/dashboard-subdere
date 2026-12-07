@@ -48,7 +48,7 @@ body.modo-reunion #view-resumen > div:first-child,
 body.modo-reunion .grid { display:none !important; }
 body.modo-reunion .main-content { width:100%; }
 body.modo-reunion .view { padding:40px 6vw; max-width:1400px; margin:0 auto; }
-body.modo-reunion .kpis { grid-template-columns:repeat(5, 1fr); gap:24px; margin-bottom:24px; }
+body.modo-reunion .kpis { grid-template-columns:repeat(6, 1fr); gap:24px; margin-bottom:24px; }
 body.modo-reunion .kpi { padding:32px 24px; }
 body.modo-reunion .kpi .value { font-size:4rem; }
 body.modo-reunion .kpi .label { font-size:1.1rem; margin-top:10px; }
@@ -103,7 +103,7 @@ select { background:var(--panel); color:var(--ink); border:1px solid var(--borde
 .view { display:none; padding:22px 28px 40px; }
 .view.active { display:block; }
 
-.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:20px; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:14px; margin-bottom:20px; }
 .kpi { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; box-shadow:0 8px 24px rgba(0,0,0,0.3); }
 .kpi .value { font-size:2.1rem; font-weight:700; color:var(--accent); letter-spacing:-0.02em; }
 .kpi-clickeable { cursor:pointer; transition:transform .12s, box-shadow .12s; }
@@ -314,6 +314,19 @@ body.modo-reunion .solo-modo-reunion { display:block; }
 .indicador-neutro .name { color:#E8DCCB !important; }
 .profesional-card { cursor:pointer; transition:transform .12s, box-shadow .12s; }
 .profesional-card:hover { transform:translateY(-2px); box-shadow:0 3px 10px rgba(0,0,0,0.3); }
+
+
+/* v2: bandeja y mapa de calor */
+.bandeja-chips { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 12px; }
+.bandeja-chip { background:rgba(255,255,255,0.08); border-radius:10px; padding:8px 14px; cursor:pointer; font-size:.82rem; border:1px solid transparent; }
+.bandeja-chip b { font-size:1.3rem; margin-right:6px; color:var(--accent); }
+.bandeja-chip.activo { border-color:#fff; }
+.mc-tabla { border-collapse:separate; border-spacing:3px; font-size:.74rem; width:100%; }
+.mc-tabla th { color:var(--ink-dim); font-weight:600; padding:4px 6px; text-align:center; }
+.mc-tabla th.fila { text-align:left; white-space:nowrap; }
+.mc-tabla td { text-align:center; border-radius:6px; padding:7px 6px; min-width:64px; }
+.mc-tabla td small { display:block; opacity:.8; font-size:.66rem; }
+.mc-tabla td.tot, .mc-tabla th.tot { font-weight:700; }
 
 /* Podio: proyectos En Revisión URS por profesional */
 .podio { grid-column:1/-1; }
@@ -591,6 +604,7 @@ header .sub{ font-size:.72rem !important; color:var(--ink-dim) !important; }
 .kpi .kpi-ico svg{ width:22px; height:22px; stroke:#fff; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .kpi.k2 .kpi-ico{ background:linear-gradient(145deg,#EB4B4B,#a32d2d); box-shadow:0 6px 16px rgba(235,75,75,.35); }
 .kpi.k3 .kpi-ico{ background:linear-gradient(145deg,#8FA8E8,#4a5fae); box-shadow:0 6px 16px rgba(143,168,232,.30); }
+.kpi.k6 .kpi-ico{ background:linear-gradient(145deg,#F0A030,#B35F0A); box-shadow:0 6px 16px rgba(240,160,48,.35); }
 .kpi.k5 .kpi-ico{ background:linear-gradient(145deg,#2FB67C,#0f7a50); box-shadow:0 6px 16px rgba(47,182,124,.35); }
 .kpi.k4 .kpi-ico{ background:linear-gradient(145deg,#5A6BAA,#23316C); }
 .kpi .value{ color:#fff !important; font-weight:700; letter-spacing:-.02em; }
@@ -773,6 +787,19 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
       <h2>⚠️ Proyectos "En Revisión URS" por Profesional</h2>
       <div id="profesional-revision-grid" class="profesional-revision-grid"></div>
       <div id="profesional-detalle"></div>
+    </div>
+
+
+    <div class="panel wide" id="panel-bandeja">
+      <h2>📥 Bandeja URS: proyectos que esperan una acción</h2>
+      <div id="bandeja-chips" class="bandeja-chips"></div>
+      <div id="bandeja-tabla"></div>
+    </div>
+
+    <div class="panel wide" id="panel-mapa-calor">
+      <h2>🔥 Aprobados 2026 por comuna y programa</h2>
+      <div style="font-size:.8rem;color:var(--ink-dim);margin-bottom:8px">Número de iniciativas y monto SUBDERE (M$). Más claro = más monto. Respeta los filtros.</div>
+      <div id="mapa-calor" style="overflow-x:auto"></div>
     </div>
 
     <div class="panel wide solo-modo-reunion">
@@ -1994,6 +2021,7 @@ function renderKPIs() {
   const enEvaluacionTecnica = filtered.filter(d => d.estado === 'En Evaluación Técnica').length;
   const elegibles = filtered.filter(d => d.estado === 'Elegible').length;
   const fin26 = filtered.filter(esFinanciado26);
+  const porCorregir = filtered.filter(d => ESTADOS_POR_CORREGIR.includes(d.estado));
   const activa = (estado) => kpiExpandido === estado ? ' expandido-kpi' : '';
   const pct = n => total ? (n / total * 100).toLocaleString('es-CL', {maximumFractionDigits:1}) + ' % de la cartera' : '';
   const nCom = (typeof TODAS_LAS_COMUNAS !== 'undefined' ? TODAS_LAS_COMUNAS.filter(c => filtered.some(d => d.comuna === c)).length : new Set(filtered.map(d => d.comuna)).size);
@@ -2003,13 +2031,14 @@ function renderKPIs() {
     <div class="kpi k3 kpi-clickeable${activa('En Evaluación Técnica')}" onclick="toggleKpiDetalle('En Evaluación Técnica')"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M9 3h6v2H9zM6 5h12v16H6z"/><path d="M9 12l2 2 4-4"/></svg></span><div class="value">${enEvaluacionTecnica.toLocaleString('es-CL')}</div><div class="label">En Evaluación Técnica</div><div class="kpi-sub">${pct(enEvaluacionTecnica)}</div></div>
     <div class="kpi k4 kpi-clickeable${activa('Elegible')}" onclick="toggleKpiDetalle('Elegible')"><span class="kpi-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span><div class="value">${elegibles.toLocaleString('es-CL')}</div><div class="label">Elegibles</div><div class="kpi-sub">${pct(elegibles)}</div></div>
     <div class="kpi k5 kpi-clickeable${activa(KPI_F26)}" onclick="toggleKpiDetalle(KPI_F26)"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.6 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3"/></svg></span><div class="value">${fin26.length.toLocaleString('es-CL')}</div><div class="label">Financiados 2026</div><div class="kpi-sub">${fmtCLP(fin26.reduce((s, d) => s + (d.monto_subdere || 0), 0))}</div></div>
+    <div class="kpi k6 kpi-clickeable${activa(KPI_OBS)}" onclick="toggleKpiDetalle(KPI_OBS)"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg></span><div class="value">${porCorregir.length.toLocaleString('es-CL')}</div><div class="label">Por corregir u observados</div><div class="kpi-sub">Observado URS, Observado Programa y en corrección municipal</div></div>
   `;
   document.getElementById('result-count').textContent = `${total.toLocaleString('es-CL')} proyectos filtrados de ${RAW_DATA.length.toLocaleString('es-CL')}`;
 
   const detalleEl = document.getElementById('kpi-detalle');
   if (kpiExpandido) {
-    const lista = kpiExpandido === KPI_F26 ? fin26 : filtered.filter(d => d.estado === kpiExpandido);
-    detalleEl.innerHTML = `<div class="profesional-detalle-panel"><h3>${kpiExpandido === KPI_F26 ? 'Financiados 2026 — aprobados en 2026' : kpiExpandido} (${lista.length})</h3>${tablaDetalleIndicador(lista)}</div>`;
+    const lista = kpiExpandido === KPI_F26 ? fin26 : kpiExpandido === KPI_OBS ? porCorregir : filtered.filter(d => d.estado === kpiExpandido);
+    detalleEl.innerHTML = `<div class="profesional-detalle-panel"><h3>${kpiExpandido === KPI_F26 ? 'Financiados 2026 — aprobados en 2026' : kpiExpandido === KPI_OBS ? 'Por corregir u observados' : kpiExpandido} (${lista.length})</h3>${tablaDetalleIndicador(lista)}</div>`;
   } else {
     detalleEl.innerHTML = '';
   }
@@ -2017,9 +2046,11 @@ function renderKPIs() {
 
 let kpiExpandido = null;
 const KPI_F26 = '__financiados2026';
+const KPI_OBS = '__porCorregir';
+const ESTADOS_POR_CORREGIR = ['Observado URS','Observado Programa','En Corrección Municipal'];
 const esFinanciado26 = d => Number(d.anio_aprobacion) === 2026;
 function toggleKpiDetalle(estado) {
-  if (estado === KPI_F26 || document.body.classList.contains('modo-reunion')) {
+  if (estado === KPI_F26 || estado === KPI_OBS || document.body.classList.contains('modo-reunion')) {
     kpiExpandido = kpiExpandido === estado ? null : estado;
     renderKPIs();
   } else {
@@ -2114,7 +2145,49 @@ function renderIndicadoresModoReunion() {
   }
 }
 
+
+const ESTADOS_BANDEJA = ['En Revisión URS','En Evaluación Técnica','Observado URS','Observado Programa','En Corrección Municipal'];
+let bandejaEstado = null;
+function toggleBandejaEstado(e) { bandejaEstado = bandejaEstado === e ? null : e; renderBandejaURS(); }
+function renderBandejaURS() {
+  const el = document.getElementById('bandeja-chips'), tb = document.getElementById('bandeja-tabla');
+  if (!el || !tb) return;
+  const base = filtered.filter(d => ESTADOS_BANDEJA.includes(d.estado));
+  const cuenta = e => base.filter(d => d.estado === e).length;
+  el.innerHTML = ESTADOS_BANDEJA.map(e => `<div class="bandeja-chip${bandejaEstado === e ? ' activo' : ''}" onclick="toggleBandejaEstado(${accesoEsc(JSON.stringify(e))})"><b>${cuenta(e)}</b>${accesoEsc(e)}</div>`).join('');
+  const lista = (bandejaEstado ? base.filter(d => d.estado === bandejaEstado) : base)
+    .sort((a, b) => (Number(b.dias_en_estado) || 0) - (Number(a.dias_en_estado) || 0)).slice(0, bandejaEstado ? 25 : 10);
+  tb.innerHTML = lista.length ? `<div class="profesional-detalle-panel"><h3>${bandejaEstado ? accesoEsc(bandejaEstado) + ' — ' : ''}los ${lista.length} con más días sin moverse</h3>
+    <table class="profesional-detalle-tabla"><thead><tr><th>Días</th><th></th><th>Estado</th><th>Profesional</th><th>ID</th><th>Proyecto</th><th>Comuna</th></tr></thead><tbody>
+    ${lista.map(p => `<tr><td class="num">${accesoEsc(p.dias_en_estado ?? '')}</td><td>${circuloUrgencia(p.dias_en_estado)}</td><td>${accesoEsc(p.estado)}</td><td>${accesoEsc(p.profesional || 'Sin asignar')}</td><td>${accesoEsc(p.id_proyecto)}</td><td>${accesoEsc(p.nombre_proyecto)}</td><td>${accesoEsc(p.comuna)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div style="padding:8px 0;color:var(--ink-dim)">Sin proyectos en estas etapas en la vista actual.</div>';
+}
+function renderMapaCalor() {
+  const el = document.getElementById('mapa-calor');
+  if (!el) return;
+  const lista = filtered.filter(esFinanciado26);
+  if (!lista.length) { el.innerHTML = '<div style="color:var(--ink-dim)">Sin proyectos aprobados en 2026 en la vista actual.</div>'; return; }
+  const corto = p => (typeof NOMBRES_CORTOS_PROGRAMA !== 'undefined' && NOMBRES_CORTOS_PROGRAMA[p]) || p || 'Sin programa';
+  const celdas = {}, porCom = {}, porProg = {};
+  lista.forEach(d => {
+    const c = d.comuna || 'Sin comuna', p = corto(d.programa), m = Number(d.monto_subdere) || 0;
+    const k = c + '||' + p;
+    (celdas[k] = celdas[k] || { n: 0, m: 0 }); celdas[k].n++; celdas[k].m += m;
+    (porCom[c] = porCom[c] || { n: 0, m: 0 }); porCom[c].n++; porCom[c].m += m;
+    (porProg[p] = porProg[p] || { n: 0, m: 0 }); porProg[p].n++; porProg[p].m += m;
+  });
+  const coms = Object.keys(porCom).sort((a, b) => porCom[b].m - porCom[a].m);
+  const progs = Object.keys(porProg).sort((a, b) => porProg[b].m - porProg[a].m);
+  const mx = Math.max(...Object.values(celdas).map(c => c.m)) || 1;
+  const fM = m => (m / 1e6).toLocaleString('es-CL', { maximumFractionDigits: 0 });
+  const color = m => { const t = Math.sqrt(m / mx); return `rgba(76,141,240,${(0.15 + 0.75 * t).toFixed(2)})`; };
+  el.innerHTML = `<table class="mc-tabla"><thead><tr><th></th>${progs.map(p => `<th>${accesoEsc(p)}</th>`).join('')}<th class="tot">Total</th></tr></thead><tbody>
+    ${coms.map(c => `<tr><th class="fila">${accesoEsc(c)}</th>${progs.map(p => { const x = celdas[c + '||' + p]; return x ? `<td style="background:${color(x.m)}">${x.n}<small>${fM(x.m)} M$</small></td>` : '<td style="background:rgba(255,255,255,0.04)"></td>'; }).join('')}<td class="tot">${porCom[c].n}<small>${fM(porCom[c].m)} M$</small></td></tr>`).join('')}
+    <tr><th class="fila tot">Total</th>${progs.map(p => `<td class="tot">${porProg[p].n}<small>${fM(porProg[p].m)} M$</small></td>`).join('')}<td class="tot">${lista.length}<small>${fM(lista.reduce((s, d) => s + (Number(d.monto_subdere) || 0), 0))} M$</small></td></tr></tbody></table>`;
+}
+
 function renderProfesionalRevision() {
+  renderBandejaURS(); renderMapaCalor();
   const enRevision = filtered.filter(d => d.estado === 'En Revisión URS');
   const conteos = {};
   const proyectosPorProfesional = {};
