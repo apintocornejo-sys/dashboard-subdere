@@ -702,7 +702,6 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
     <div class="tab" data-view="programas">Programas</div>
     <div class="tab" data-view="evolucion">Evolución</div>
     <div class="tab" data-view="tabla">Tabla dinámica</div>
-    <div class="tab" data-view="datos-extra">📝 Datos adicionales</div>
     <div class="tab" data-view="trazabilidad">⏱️ Trazabilidad</div>
     <div class="tab" data-view="gr2026">💰 Transf. GR 2026</div>
     <div class="tab" data-view="despliegue">🗺️ Despliegue Territorial</div>
@@ -917,6 +916,7 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
   </div>
 
   <div class="view" id="view-datos-extra">
+    <h2 style="margin:0 0 12px">✏️ Editar proyecto</h2>
     <div id="signin-container" class="signin-box">
       <div>Para editar los datos adicionales, habilita la edición con tu cuenta de Google (la misma con la que ingresaste).</div>
       <div id="gsi-button" class="gbtn"></div>
@@ -995,6 +995,7 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
         <div class="form-actions">
           <button class="btn btn-primary" onclick="guardarDatosExtra()">Guardar</button>
           <button class="btn btn-ghost" onclick="imprimirMinuta()">🖨️ Imprimir minuta</button>
+          <button class="btn btn-ghost" onclick="cerrarEditorProyecto()">← Volver</button>
           <button class="btn btn-ghost" onclick="limpiarFormularioExtra()">✕ Limpiar</button>
           <span class="save-status" id="save-status"></span>
         </div>
@@ -1162,7 +1163,7 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
       <div id="ingreso-login">
         <p style="margin:0 0 10px;color:var(--ink-dim);font-size:0.85rem">
           Para agregar un registro que no esté en el calendario, inicia sesión con tu cuenta de Google autorizada
-          (la misma que usas en “Datos adicionales”).
+          (la misma que usas para editar proyectos desde la Minuta).
         </p>
         <button class="btn btn-primary" onclick="iniciarSesionVisitas()">Iniciar sesión con Google</button>
       </div>
@@ -1178,7 +1179,7 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
           <div class="form-field wide"><label>Detalle (opcional)</label><input type="text" id="v-detalle" maxlength="140" placeholder="Ej.: Reunión con alcalde por proyecto de agua potable"></div>
         </div>
         <div style="font-size:0.72rem;color:var(--ink-dim);margin:6px 0 10px">
-          El archivo de registros es de lectura pública, igual que “Datos adicionales”: no escribas datos personales ni sensibles en el detalle.
+          El archivo de registros es de lectura pública, igual que los datos de proyectos: no escribas datos personales ni sensibles en el detalle.
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="guardarVisitaManual()">Guardar registro</button>
@@ -2590,7 +2591,7 @@ function renderTabla() {
     <td>${d.anio_aprobacion ?? ''}</td>
     <td>${d.anio_postulacion ?? ''}</td>
     <td class="num">${fmtCLP(d.monto_subdere||0)}</td>
-    <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:0.75rem" onclick="imprimirMinutaDesdeTabla('${String(d.id_proyecto).replace(/'/g,"\\'")}')">🖨️ Minuta</button></td>
+    <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:0.75rem" aria-haspopup="menu" onclick="abrirMenuMinuta(event, ${accesoEsc(JSON.stringify(String(d.id_proyecto)))})">📄 Minuta ▾</button></td>
   </tr>`).join('');
   const totalPages = Math.max(1, Math.ceil(rows.length/PAGE_SIZE));
   document.getElementById('pager-info').textContent = `Página ${tablaPage+1} de ${totalPages} (${rows.length.toLocaleString('es-CL')} filas)`;
@@ -3697,7 +3698,7 @@ function rfRenderFiltros(disp) {
   const fechas = (titulo, k, ok) => `<div class="rf-campo doble"><label>${titulo}</label><div class="rf-fechas"${ok ? '' : ' title="El informe no trae esta fecha"'}>
       <input type="date" value="${RF.filtros[k + 'Desde']}" onchange="rfFechaFiltro('${k}Desde', this.value)"${ok ? '' : ' disabled'} aria-label="${titulo} desde">
       <input type="date" value="${RF.filtros[k + 'Hasta']}" onchange="rfFechaFiltro('${k}Hasta', this.value)"${ok ? '' : ' disabled'} aria-label="${titulo} hasta"></div></div>`;
-  const seg = `<div class="rf-campo"><label>Seguimiento URS</label><label class="rf-check"${disp.seguimiento ? '' : ' title="Aún no hay Estado Real cargado en Datos adicionales"'}><input type="checkbox"${RF.filtros.soloSeg ? ' checked' : ''}${disp.seguimiento ? '' : ' disabled'} onchange="rfSoloSeg(this.checked)"> Solo proyectos con Estado Real</label></div>`;
+  const seg = `<div class="rf-campo"><label>Seguimiento URS</label><label class="rf-check"${disp.seguimiento ? '' : ' title="Aún no hay Estado Real cargado (Tabla dinámica → Minuta → Editar)"'}><input type="checkbox"${RF.filtros.soloSeg ? ' checked' : ''}${disp.seguimiento ? '' : ' disabled'} onchange="rfSoloSeg(this.checked)"> Solo proyectos con Estado Real</label></div>`;
   document.getElementById('rf-filtros-grid').innerHTML = campos + fechas('Fecha Asignación (desde / hasta)', 'asig', disp.fecha_asignacion) + fechas('Fecha de Término (desde / hasta)', 'ter', disp.fecha_termino) +
     fechas('Fecha Vencimiento Boleta de Garantía (desde / hasta)', 'venc', disp.garantia) + seg;
 }
@@ -3983,7 +3984,7 @@ function rfCoincideAlerta(p, tipo, clase) {
 function rfVerGarantia(tipo) { RF.alerta = tipo; RF.pagina = 0; renderRendiciones(); const t = document.getElementById('tbl-rf'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function rfRenderGarantias(f, disp) {
   const el = document.getElementById('rf-garantias'); if (!el) return;
-  if (!disp.garantia) { el.innerHTML = '<h2>🛡️ Boletas de garantía</h2><p style="color:var(--ink-dim);font-size:0.85rem;margin:6px 0 0">Aún no hay fechas de vencimiento. Se ingresan en <b>Datos adicionales</b> (campo "Fecha vencimiento boleta de garantía") o con la importación única de la planilla de seguimiento.</p>'; return; }
+  if (!disp.garantia) { el.innerHTML = '<h2>🛡️ Boletas de garantía</h2><p style="color:var(--ink-dim);font-size:0.85rem;margin:6px 0 0">Aún no hay fechas de vencimiento. Se ingresan con <b>Minuta → Editar</b> (Tabla dinámica) (campo "Fecha vencimiento boleta de garantía") o con la importación única de la planilla de seguimiento.</p>'; return; }
   const g = rfClasificarGarantias(f), dias = p => rfDias(g.hoy, p.venc_garantia);
   const fila = p => `<tr><td>${rfEsc(p.comuna || '—')}</td><td title="${rfEsc(p.nombre || '')}">${rfEsc((p.nombre || p.id_proyecto || '').slice(0, 70))}${(p.nombre || '').length > 70 ? '…' : ''}<div style="font-size:0.66rem;color:var(--ink-dim)">${rfEsc(p.id_proyecto || '')}${p.estado_seg ? ' · ' + rfEsc(p.estado_seg) : ''}</div></td>
       <td class="num">${rfFecha(p.venc_garantia)}<div style="font-size:0.66rem;color:var(--ink-dim)">${dias(p) < 0 ? `hace ${-dias(p)} día${dias(p) === -1 ? '' : 's'}` : dias(p) === 0 ? 'hoy' : `en ${dias(p)} día${dias(p) === 1 ? '' : 's'}`}</div></td></tr>`;
@@ -4162,7 +4163,7 @@ function rfRenderReunion(f, disp) {
   if (plazoOk) rfBarras('chartRfReuPlazo', nombresPlazo, nombresPlazo.map(k => cat[k]),
     { horizontal: true, fuente: FU, fmt: v => v.toLocaleString('es-CL'), tooltipFmt: v => v + ' proyectos', nombre: 'Proyectos', partir: 16, alto: 230, derecha: 80,
       colores: nombresPlazo.map(k => k === 'Con Plazo Vencido' ? '#C8643C' : k === 'Sin Iniciar' ? '#D8C3A5' : '#8FA37E') });
-  document.getElementById('rf-reu-nota-plazo').textContent = hayNum ? '' : "'Sin Iniciar' requiere el Estado Real numerado (01 a 14): se carga en Datos adicionales.";
+  document.getElementById('rf-reu-nota-plazo').textContent = hayNum ? '' : "'Sin Iniciar' requiere el Estado Real numerado (01 a 14): se carga con Minuta → Editar (Tabla dinámica).";
 
   // 5) ¿Con contrato en plataforma? De más a menos directo: Datos adicionales > columna del informe > Contratos Registrados > Monto Contratado
   const hayCS = f.some(p => p.contrato_seg), hayCP = f.some(p => p.contrato_plataforma), hayCR = f.some(p => p.contratos_registrados !== undefined && p.contratos_registrados !== null);
@@ -4177,7 +4178,7 @@ function rfRenderReunion(f, disp) {
   document.getElementById('rf-reu-nota-contrato').textContent = hayCS ? '' : hayCP ? '' : hayCR ? 'SI = con "Contratos Registrados" mayor a cero (según el informe financiero).' : 'SI = con Monto Contratado mayor a cero.';
 
   // 6) Boletas de garantía (fecha de vencimiento ingresada en Datos adicionales)
-  rfReuDisponible('Garantia', disp.garantia, 'Aún no hay fechas de vencimiento (se cargan en Datos adicionales)');
+  rfReuDisponible('Garantia', disp.garantia, 'Aún no hay fechas de vencimiento (se cargan con Minuta → Editar, en Tabla dinámica)');
   if (disp.garantia) {
     const b = rfBucketsGarantia(f), nombresG = Object.keys(b), colG = { 'Vencidas': '#C8643C', 'Vencen en 30 días': '#F2C14E', 'En 31 a 60 días': '#D9A441', 'En 61 a 90 días': '#8FA37E', 'Más de 90 días': '#6FA3B5', 'Sin fecha': '#A9B2D3' };
     rfBarras('chartRfReuGarantia', nombresG, nombresG.map(k => b[k]), { horizontal: true, fuente: FU, fmt: v => v.toLocaleString('es-CL'), tooltipFmt: v => v + ' proyectos', nombre: 'Proyectos', partir: 16, alto: 300, derecha: 80, colores: nombresG.map(k => colG[k]) });
@@ -4458,7 +4459,7 @@ function initGoogleSignIn() {
         document.getElementById('signin-container').innerHTML =
           `<div style="color:#F7D9C9;background:#3d231c;border:1px solid #C8643C;border-radius:8px;padding:14px 16px;max-width:420px">
             <b>Cuenta no autorizada</b><br>
-            La cuenta <b>${accesoEsc(email || 'desconocida')}</b> no tiene permiso para editar Datos adicionales.
+            La cuenta <b>${accesoEsc(email || 'desconocida')}</b> no tiene permiso para editar proyectos.
             Si crees que deberías tener acceso, contacta a Carlos Pinto para que agregue tu correo a la lista.
             <br><br>
             <button class="btn btn-ghost" onclick="location.reload()">Intentar con otra cuenta</button>
@@ -4473,6 +4474,7 @@ function initGoogleSignIn() {
       document.getElementById('signin-container').style.display = 'none';
       document.getElementById('extra-content').style.display = 'block';
       await cargarDatosExtraParaEditar();
+      if (editorProyectoPendiente) { const id = editorProyectoPendiente; editorProyectoPendiente = null; seleccionarProyectoExtra(id); }
     },
   });
   const btn = document.createElement('button');
@@ -4694,6 +4696,46 @@ function construirMinutaHTML(proyecto, extra) {
       ${row('Correo', extra.contacto_correo)}
     </div>
   `;
+}
+
+
+// ---------- Minuta: menú Editar / Imprimir (reemplaza la antigua pestaña "Datos adicionales") ----------
+let editorVistaPrevia = null, editorProyectoPendiente = null;
+function cerrarMenuMinuta() { const m = document.getElementById('menu-minuta'); if (m) m.remove(); }
+function abrirMenuMinuta(ev, idProyecto) {
+  ev.stopPropagation();
+  cerrarMenuMinuta();
+  const r = ev.currentTarget.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'menu-minuta'; m.setAttribute('role', 'menu');
+  m.style.cssText = `position:fixed;z-index:9999;top:${Math.min(r.bottom + 4, window.innerHeight - 110)}px;left:${Math.max(8, Math.min(r.left, window.innerWidth - 190))}px;min-width:170px;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:2px`;
+  const op = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.className = 'btn btn-ghost'; b.style.cssText = 'text-align:left;border:none;border-radius:8px;padding:9px 12px;width:100%'; b.textContent = txt; b.onclick = () => { cerrarMenuMinuta(); fn(); }; return b; };
+  m.appendChild(op('✏️ Editar', () => abrirEditorProyecto(idProyecto)));
+  m.appendChild(op('🖨️ Imprimir', () => imprimirMinutaDesdeTabla(idProyecto)));
+  document.body.appendChild(m);
+  m.querySelector('button').focus();
+}
+document.addEventListener('click', cerrarMenuMinuta);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenuMinuta(); });
+window.addEventListener('scroll', cerrarMenuMinuta, true);
+
+function abrirEditorProyecto(idProyecto) {
+  const activa = document.querySelector('.tab.active');
+  if (activa) editorVistaPrevia = activa;
+  document.querySelectorAll('.tab').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-selected', 'false'); x.tabIndex = -1; });
+  document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+  document.getElementById('view-datos-extra').classList.add('active');
+  window.scrollTo(0, 0);
+  if (oauthToken && document.getElementById('extra-content').style.display !== 'none') {
+    seleccionarProyectoExtra(idProyecto);
+  } else {
+    editorProyectoPendiente = idProyecto;   // se abre al terminar el inicio de sesión con Google
+  }
+}
+function cerrarEditorProyecto() {
+  editorProyectoPendiente = null;
+  const t = editorVistaPrevia || document.querySelector('.tab[data-view="tabla"]');
+  if (t) activarTab(t, false);
 }
 
 function imprimirMinuta() {
