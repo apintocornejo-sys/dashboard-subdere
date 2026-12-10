@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' https://cdn.jsdelivr.net https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com https://script.google.com https://script.googleusercontent.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>[PRUEBA v2] SUBDERE Coquimbo — Dashboard de Proyectos</title>
 <script integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script integrity="sha384-y49Zu59jZHJL/PLKgZPv3k2WI9c0Yp3pWB76V8OBVCb0QBKS8l4Ff3YslzHVX76Y" crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
@@ -1490,6 +1490,10 @@ let HISTORIAL_ESTADOS = {};
 // ========================================================================
 const ACCESO_PROTEGIDO = true;                              // false = modo anterior (lectura pública con clave de API)
 const ADMIN_ACCESO_EMAIL = "apinto.cornejo@gmail.com";      // a quién se le solicita acceso
+// Guardado de la Minuta con un solo inicio de sesión: URL de la «Aplicación web» de scripts/guardar_minuta.gs (termina en /exec).
+// Vacío = modo anterior (segundo inicio de sesión con Google y permiso de Editor en Drive).
+const URL_GUARDAR_MINUTA = '';
+const minutaUnicoLogin = () => !!URL_GUARDAR_MINUTA && ACCESO_PROTEGIDO;
 const ACCESO_SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/userinfo.email';
 const ACCESO_EMAIL_KEY = 'dash_ultimo_correo';
 let tokenLectura = null, tokenLecturaExpira = 0, emailActual = null, ROL_EDITOR = false;
@@ -1609,7 +1613,7 @@ function accesoEntrar() {
   document.getElementById('app').style.display = 'block';
   const chip = document.getElementById('usuario-chip');
   if (chip) { chip.style.display = 'flex'; chip.innerHTML = `<span title="${accesoEsc(emailActual || '')}">👤 ${accesoEsc(emailActual || 'sesión iniciada')}</span><span class="chip-rol">${ROL_EDITOR ? 'Editor' : 'Lector'}</span><a onclick="accesoCerrarSesion()">Cerrar sesión</a>`; }
-  if (!ROL_EDITOR) {
+  if (!ROL_EDITOR && !minutaUnicoLogin()) {
     const sc = document.getElementById('signin-container');
     if (sc) sc.innerHTML = `<div class="aviso-solo-lectura"><b>Tu cuenta tiene acceso de solo lectura.</b><br>Para cargar o editar datos adicionales, pide el permiso de <b>editor</b> a ${accesoEsc(ADMIN_ACCESO_EMAIL)}.</div>`;
   }
@@ -4576,6 +4580,31 @@ document.addEventListener('click', (e) => {
 
 let snapshotExtra = '{}';
 const CAMPOS_EXTRA_SEGUIMIENTO = ['estado_real','avance_fisico','fecha_venc_garantia','contrato_plataforma','evento','profesional','revisiones','fecha_transferencia','contacto_nombre','contacto_telefono','contacto_correo','descripcion','observaciones'];
+
+// Guardado con un solo inicio de sesión: un servicio propio (scripts/guardar_minuta.gs) verifica la identidad y escribe el archivo.
+async function guardarMinutaServicio(id, campos, statusEl, forzar) {
+  statusEl.textContent = 'Guardando...';
+  const r = await fetch(URL_GUARDAR_MINUTA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ token: await obtenerTokenLectura(), id_proyecto: id, campos, snapshot: snapshotExtra, forzar: !!forzar }) });
+  const j = await r.json();
+  if (j.conflicto) {
+    const a = j.remoto || {}, quien = a.ultima_edicion_por || 'otra persona', cuando = a.actualizado ? ` (${a.actualizado})` : '';
+    if (confirm(`Este proyecto fue modificado por ${quien}${cuando} mientras lo editabas.\n\nAceptar = sobrescribir con tus cambios.\nCancelar = cargar la versión nueva en el formulario y revisar.`)) return guardarMinutaServicio(id, campos, statusEl, true);
+    datosExtra = Object.assign({}, datosExtra, { [id]: a });
+    seleccionarProyectoExtra(id);
+    statusEl.textContent = 'Se cargó la versión más reciente. Revisa y vuelve a guardar si corresponde.';
+    return;
+  }
+  if (!j.ok) {
+    const msg = { sin_acceso_a_los_datos: 'tu cuenta no tiene acceso a los datos', token_invalido: 'la sesión venció: recarga la página', app_distinta: 'sesión no válida', avance_fuera_de_rango: 'el avance físico debe estar entre 0 y 100' }[j.error] || j.error || 'sin respuesta';
+    throw new Error(msg);
+  }
+  datosExtra = Object.assign({}, datosExtra, { [id]: j.registro });
+  snapshotExtra = JSON.stringify(j.registro);
+  statusEl.textContent = `Guardado ✓ (${j.registro.actualizado})`;
+  rfRefrescarExtra();
+}
+
 async function guardarDatosExtra() {
   if (!proyectoSeleccionado) return;
   const id = proyectoSeleccionado.id_proyecto;
@@ -4598,6 +4627,7 @@ async function guardarDatosExtra() {
   };
   statusEl.textContent = 'Revisando cambios de otras personas...';
   try {
+    if (minutaUnicoLogin()) { await guardarMinutaServicio(id, campos, statusEl); return; }
     // 1) Trae lo último de Drive: así no se pisan los cambios de otros proyectos ni de otros editores
     const remoto = await leerDatosExtraRemotos();
     const actualRemoto = remoto[id] || {};
@@ -4719,13 +4749,21 @@ document.addEventListener('click', cerrarMenuMinuta);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenuMinuta(); });
 window.addEventListener('scroll', cerrarMenuMinuta, true);
 
-function abrirEditorProyecto(idProyecto) {
+async function abrirEditorProyecto(idProyecto) {
   const activa = document.querySelector('.tab.active');
   if (activa) editorVistaPrevia = activa;
   document.querySelectorAll('.tab').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-selected', 'false'); x.tabIndex = -1; });
   document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
   document.getElementById('view-datos-extra').classList.add('active');
   window.scrollTo(0, 0);
+  if (minutaUnicoLogin()) {   // un solo inicio de sesión: se usa la sesión con la que ya ingresó al dashboard
+    usuarioActualEmail = emailActual;
+    document.getElementById('signin-container').style.display = 'none';
+    document.getElementById('extra-content').style.display = 'block';
+    try { datosExtra = await driveJson(DATOS_EXTRA_FILE_ID); } catch (e) { /* si falla, se usa lo ya cargado */ }
+    seleccionarProyectoExtra(idProyecto);
+    return;
+  }
   if (oauthToken && document.getElementById('extra-content').style.display !== 'none') {
     seleccionarProyectoExtra(idProyecto);
   } else {
