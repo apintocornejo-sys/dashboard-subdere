@@ -22,7 +22,8 @@
 const CLIENT_ID = '263773563980-qri1cqlqnk4kirtqmv2en0nblmmlqm1u.apps.googleusercontent.com';
 const FILE_ID = '1oThL9AfQ1_3i_h676ORmL6MSAi58VF7Z';   // subdere_datos_extra.json
 const CAMPOS = ['estado_real', 'avance_fisico', 'fecha_venc_garantia', 'contrato_plataforma', 'evento', 'profesional', 'revisiones',
-  'fecha_transferencia', 'contacto_nombre', 'contacto_telefono', 'contacto_correo', 'descripcion', 'observaciones'];
+  'fecha_transferencia', 'contacto_nombre', 'contacto_telefono', 'contacto_correo', 'descripcion', 'observaciones',
+  'emp_mujer', 'emp_hombre', 'emp_total'];
 const LARGO_MAX = 4000;
 
 function autorizar() {
@@ -66,9 +67,20 @@ function doPost(e) {
         v = Number(v);
         if (!isFinite(v) || v < 0 || v > 100) return salida({ ok: false, error: 'avance_fuera_de_rango' });
         campos[k] = v;
+      } else if (k === 'emp_mujer' || k === 'emp_hombre' || k === 'emp_total') {
+        if (v === '' || v === null) { campos[k] = ''; continue; }
+        v = Number(v);
+        if (!isFinite(v) || v < 0 || v > 1000000 || Math.floor(v) !== v) return salida({ ok: false, error: 'empleo_invalido' });
+        campos[k] = v;
       } else {
         campos[k] = String(v === null || v === undefined ? '' : v).slice(0, LARGO_MAX);
       }
+    }
+
+    // El total de empleo siempre es hombres + mujeres (no se confía en lo que envía el navegador)
+    if ('emp_mujer' in campos || 'emp_hombre' in campos) {
+      campos.emp_total = (Number(campos.emp_mujer) || 0) + (Number(campos.emp_hombre) || 0);
+      if (campos.emp_mujer === '' && campos.emp_hombre === '') campos.emp_total = '';
     }
 
     // 4) Lee-modifica-escribe con candado (evita que dos personas se pisen)

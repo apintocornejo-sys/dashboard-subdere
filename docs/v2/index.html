@@ -968,6 +968,18 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
             <input type="number" id="f-revisiones" min="0" step="1">
           </div>
           <div class="form-field">
+            <label>Empleabilidad — Mujeres</label>
+            <input type="number" id="f-emp-mujer" min="0" step="1" inputmode="numeric" placeholder="0" oninput="empNormalizar()">
+          </div>
+          <div class="form-field">
+            <label>Empleabilidad — Hombres</label>
+            <input type="number" id="f-emp-hombre" min="0" step="1" inputmode="numeric" placeholder="0" oninput="empNormalizar()">
+          </div>
+          <div class="form-field">
+            <label>Empleabilidad — Total (mujeres + hombres)</label>
+            <input type="number" id="f-emp-total" readonly tabindex="-1" placeholder="0" style="opacity:.8;cursor:default">
+          </div>
+          <div class="form-field">
             <label>Fecha de transferencia de recursos</label>
             <input type="date" id="f-fecha-transferencia">
           </div>
@@ -4567,6 +4579,9 @@ function seleccionarProyectoExtra(idProyecto) {
   document.getElementById('f-venc-garantia').value = existing.fecha_venc_garantia || '';
   document.getElementById('f-contrato-plat').value = existing.contrato_plataforma || '';
   document.getElementById('f-revisiones').value = existing.revisiones ?? '';
+  document.getElementById('f-emp-mujer').value = existing.emp_mujer ?? '';
+  document.getElementById('f-emp-hombre').value = existing.emp_hombre ?? '';
+  empNormalizar();
   document.getElementById('f-fecha-transferencia').value = existing.fecha_transferencia || '';
   document.getElementById('f-contacto-nombre').value = existing.contacto_nombre || '';
   document.getElementById('f-contacto-telefono').value = existing.contacto_telefono || '';
@@ -4581,7 +4596,7 @@ document.addEventListener('click', (e) => {
 });
 
 let snapshotExtra = '{}';
-const CAMPOS_EXTRA_SEGUIMIENTO = ['estado_real','avance_fisico','fecha_venc_garantia','contrato_plataforma','evento','profesional','revisiones','fecha_transferencia','contacto_nombre','contacto_telefono','contacto_correo','descripcion','observaciones'];
+const CAMPOS_EXTRA_SEGUIMIENTO = ['estado_real','avance_fisico','fecha_venc_garantia','contrato_plataforma','evento','profesional','revisiones','fecha_transferencia','contacto_nombre','contacto_telefono','contacto_correo','descripcion','observaciones','emp_mujer','emp_hombre','emp_total'];
 
 // Guardado con un solo inicio de sesión: un servicio propio (scripts/guardar_minuta.gs) verifica la identidad y escribe el archivo.
 async function guardarMinutaServicio(id, campos, statusEl, forzar) {
@@ -4598,13 +4613,32 @@ async function guardarMinutaServicio(id, campos, statusEl, forzar) {
     return;
   }
   if (!j.ok) {
-    const msg = { sin_acceso_a_los_datos: 'tu cuenta no tiene acceso a los datos', token_invalido: 'la sesión venció: recarga la página', app_distinta: 'sesión no válida', avance_fuera_de_rango: 'el avance físico debe estar entre 0 y 100' }[j.error] || j.error || 'sin respuesta';
+    const msg = { sin_acceso_a_los_datos: 'tu cuenta no tiene acceso a los datos', token_invalido: 'la sesión venció: recarga la página', app_distinta: 'sesión no válida', avance_fuera_de_rango: 'el avance físico debe estar entre 0 y 100', empleo_invalido: 'la empleabilidad debe ser un número entero desde 0' }[j.error] || j.error || 'sin respuesta';
     throw new Error(msg);
   }
   datosExtra = Object.assign({}, datosExtra, { [id]: j.registro });
   snapshotExtra = JSON.stringify(j.registro);
   statusEl.textContent = `Guardado ✓ (${j.registro.actualizado})`;
   rfRefrescarExtra();
+}
+
+// Empleabilidad: enteros desde 0; el total siempre es mujeres + hombres
+function empEntero(id) {
+  const v = document.getElementById(id).value;
+  if (v === '') return '';
+  const n = Math.floor(Number(v));
+  return (isFinite(n) && n >= 0) ? n : 0;
+}
+function empTotal() {
+  const m = empEntero('f-emp-mujer'), h = empEntero('f-emp-hombre');
+  return (m === '' && h === '') ? '' : (Number(m) || 0) + (Number(h) || 0);
+}
+function empNormalizar() {
+  ['f-emp-mujer', 'f-emp-hombre'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.value !== '' && (Number(el.value) < 0 || !Number.isInteger(Number(el.value)))) el.value = empEntero(id);
+  });
+  document.getElementById('f-emp-total').value = empTotal();
 }
 
 async function guardarDatosExtra() {
@@ -4620,6 +4654,9 @@ async function guardarDatosExtra() {
     evento: val('f-evento'),
     profesional: val('f-profesional'),
     revisiones: val('f-revisiones'),
+    emp_mujer: empEntero('f-emp-mujer'),
+    emp_hombre: empEntero('f-emp-hombre'),
+    emp_total: empTotal(),
     fecha_transferencia: val('f-fecha-transferencia'),
     contacto_nombre: val('f-contacto-nombre'),
     contacto_telefono: val('f-contacto-telefono'),
@@ -4676,7 +4713,7 @@ function limpiarFormularioExtra() {
   document.getElementById('extra-form-wrap').style.display = 'none';
   document.getElementById('selected-project-banner').innerHTML = '';
   ['f-evento','f-profesional','f-estado-real','f-contrato-plat'].forEach(id => document.getElementById(id).value = '');
-  ['f-avance-fisico','f-venc-garantia','f-revisiones','f-fecha-transferencia','f-contacto-nombre','f-contacto-telefono','f-contacto-correo','f-descripcion','f-observaciones']
+  ['f-avance-fisico','f-venc-garantia','f-revisiones','f-emp-mujer','f-emp-hombre','f-emp-total','f-fecha-transferencia','f-contacto-nombre','f-contacto-telefono','f-contacto-correo','f-descripcion','f-observaciones']
     .forEach(id => document.getElementById(id).value = '');
   document.getElementById('save-status').textContent = '';
 }
@@ -4717,6 +4754,9 @@ function construirMinutaHTML(proyecto, extra) {
       ${row('Fecha vencimiento boleta de garantía', extra.fecha_venc_garantia)}
       ${row('¿Contrato en plataforma?', extra.contrato_plataforma)}
       ${row('N° de revisiones', extra.revisiones)}
+      ${row('Empleabilidad — Mujeres', extra.emp_mujer)}
+      ${row('Empleabilidad — Hombres', extra.emp_hombre)}
+      ${row('Empleabilidad — Total', extra.emp_total)}
       ${row('Fecha de transferencia de recursos', extra.fecha_transferencia)}
       ${row('Descripción del proyecto', extra.descripcion)}
       ${row('Observaciones', extra.observaciones)}
