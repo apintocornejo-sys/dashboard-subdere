@@ -853,7 +853,7 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
   <div class="view" id="view-resumen26">
     <div class="panel wide panel-gr2026">
       <h2>📌 Resumen 2026 — Financiamiento aprobado desde marzo 2026</h2>
-      <p>Proyectos <strong>aprobados en 2026</strong> (desde marzo). Esta pestaña muestra siempre la cartera completa: <strong>no usa los filtros</strong> de arriba. Haz clic en una barra para ver sus proyectos en la Tabla dinámica.</p>
+      <p>Proyectos <strong>aprobados en 2026</strong> (desde marzo). Esta pestaña muestra siempre la cartera completa: <strong>no usa los filtros</strong> de arriba, salvo el <strong>Resumen Financiado</strong>, que sí cambia con <strong>Año Aprobación</strong>. Haz clic en una barra para ver sus proyectos en la Tabla dinámica.</p>
     </div>
     <div class="panel wide" id="r26-totales"></div>
     <div class="kpis" id="kpis-r26" style="display:none"></div>
@@ -1412,6 +1412,7 @@ const EVENTOS = [
   "SM 2020",
   "Zonas Rezagadas",
   "Catastrofe Bocatoma CNR 2026",
+  "Borde Rio",
 ];
 // ========================================================================
 // SEGUIMIENTO URS: datos que se cargan y editan en "Datos adicionales" y se cruzan con el informe financiero
@@ -2677,6 +2678,157 @@ const R26_ROYALTY = [
 function r26Esc(t) { return String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function r26Tit(c) { return String(c || '').toLowerCase().replace(/(^|[\s-])\S/g, m => m.toUpperCase()); }
 const r26M = v => '$ ' + (v / 1e6).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + ' M';
+// ---------- Resumen Financiado (Resumen 2026) ----------
+// Sigue SOLO el filtro "Año Aprobación" del encabezado; sin selección equivale a 2026. Royalty solo existe para 2026.
+function rfinAnios() {
+  const sel = [...(multiselectState['f-anio'] || [])].map(String).sort();
+  return sel.length ? sel : [String(R26_ANIO)];
+}
+function datosResumenFinanciado() {
+  const anios = rfinAnios(), base = RAW_DATA;
+  const aprob = base.filter(d => anios.includes(String(d.anio_aprobacion)));
+  const totalMonto = aprob.reduce((s, d) => s + (d.monto_subdere || 0), 0);
+  const incluyeRoy = anios.includes(String(R26_ANIO));
+  const tFET = incluyeRoy ? R26_ROYALTY.reduce((a, r) => a + r[2], 0) : 0, tFCMI = incluyeRoy ? R26_ROYALTY.reduce((a, r) => a + r[3], 0) : 0;
+  const agrupar = (clave) => { const m = new Map(); aprob.forEach(d => { const k = clave(d); const o = m.get(k) || { k, n: 0, monto: 0 }; o.n++; o.monto += d.monto_subdere || 0; m.set(k, o); }); return [...m.values()]; };
+  const nombrePrograma = p => ({ 'Programa Mejoramiento de Barrios': 'PMB', 'Programa Tenencia Responsable de Animales de Compañía': 'Tenencia Responsable (TRAC)' }[p] || p || 'Sin programa');
+  const porProg = agrupar(d => nombrePrograma(d.programa)).sort((x, y) => y.monto - x.monto);
+  const SIN = 'Sin evento asignado';
+  const porEv = agrupar(d => (d.evento && String(d.evento).trim()) || SIN).sort((x, y) => (x.k === SIN) - (y.k === SIN) || y.monto - x.monto);
+  const comunas = [...new Set(base.filter(d => PROVINCIAS_REGION.includes(d.provincia)).map(d => d.comuna))];
+  const porCom = comunas.map(c => { const xs = aprob.filter(d => d.comuna === c); return { k: c, n: xs.length, monto: xs.reduce((s, d) => s + (d.monto_subdere || 0), 0) }; }).sort((x, y) => y.monto - x.monto || x.k.localeCompare(y.k));
+  const porAnio = agrupar(d => String(d.anio_aprobacion)).sort((x, y) => x.k.localeCompare(y.k));
+  return { anios, aprob, totalMonto, incluyeRoy, tFET, tFCMI, tRoy: tFET + tFCMI, granTotal: totalMonto + tFET + tFCMI, porProg, porEv, porCom, porAnio, SIN };
+}
+function renderResumenFinanciado() {
+  const el = document.getElementById('r26-totales');
+  if (!el) return;
+  const D = datosResumenFinanciado(), pal = palette;
+  const filaT = (x, tot, col) => `<div style="display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 34px minmax(104px,auto);gap:10px;align-items:center;padding:5px 0;font-size:.82rem">
+      <span>${r26Esc(x.k)}</span>
+      <span style="background:rgba(255,255,255,.08);border-radius:6px;height:10px;overflow:hidden"><span style="display:block;height:100%;width:${tot ? Math.max(2, x.monto / tot * 100) : 0}%;background:${col}"></span></span>
+      <span style="text-align:right;opacity:.85">${x.n}</span><span style="text-align:right;font-weight:700">${fmtCLP(x.monto)}</span></div>`;
+  const bloque = (tit, sub, filas, tot, col, totN) => `<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px">
+      <div style="font-weight:700">${tit}</div><div style="font-size:.72rem;opacity:.7;margin-bottom:6px">${sub}</div>
+      ${filas.map(x => filaT(x, tot, col(x))).join('') || '<div style="opacity:.7;font-size:.82rem">Sin proyectos para este año.</div>'}
+      <div style="display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 34px minmax(104px,auto);gap:10px;border-top:1px solid rgba(255,255,255,.18);margin-top:6px;padding-top:7px;font-size:.84rem;font-weight:800"><span>Total</span><span></span><span style="text-align:right">${totN ?? filas.reduce((a, x) => a + x.n, 0)}</span><span style="text-align:right">${fmtCLP(filas.reduce((a, x) => a + x.monto, 0))}</span></div></div>`;
+  const colP = x => pal[D.porProg.indexOf(x) % pal.length];
+  const colE = x => x.k === D.SIN ? 'rgba(255,255,255,.35)' : pal[D.porEv.indexOf(x) % pal.length];
+  const colC = x => x.n ? pal[0] : '#3b4570';
+  const tituloAnios = D.anios.join(', ');
+  const hayFiltro = (multiselectState['f-anio'] || new Set()).size > 0;
+  const roy = D.incluyeRoy ? bloque('Royalty ' + R26_ANIO, 'FET y FCMI · monto por fondo', [{ k: 'FET', n: R26_ROYALTY.filter(r => r[2]).length, monto: D.tFET }, { k: 'FCMI', n: R26_ROYALTY.filter(r => r[3]).length, monto: D.tFCMI }], D.tRoy, () => pal[1], 15) : '';
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div><h2 style="margin-bottom:2px">Resumen Financiado — año de aprobación: ${r26Esc(tituloAnios)}</h2>
+        <p style="font-size:.76rem;opacity:.75;margin:0 0 10px">${hayFiltro ? 'Según el filtro <strong>Año Aprobación</strong> aplicado arriba.' : 'Sin filtro de año se muestra 2026. Elige otro(s) en <strong>Año Aprobación</strong> (arriba) y pulsa <strong>Aplicar</strong>.'} Los demás filtros no afectan este resumen.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="descargarResumenFinanciadoPDF()">📄 Informe PDF</button>
+        <button class="btn btn-primary" onclick="descargarResumenFinanciadoXLS()" style="background:linear-gradient(135deg, #617548, #4A5C33);color:#F5F0E8">📊 Informe XLS</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:6px 0 16px">
+      <div class="kpi kpi-monto"><div class="value" style="font-size:1.9rem">${fmtCLP(D.granTotal)}</div><div class="label">TOTAL FINANCIADO ${r26Esc(tituloAnios)}${D.incluyeRoy ? ' · proyectos SUBDERE + Royalty' : ' · proyectos SUBDERE'}</div></div>
+      <div class="kpi kpi-monto"><div class="value">${D.aprob.length}</div><div class="label">Iniciativas aprobadas (proyectos SUBDERE) · ${fmtCLP(D.totalMonto)}</div></div>
+      ${D.incluyeRoy ? `<div class="kpi kpi-monto"><div class="value">${fmtCLP(D.tRoy)}</div><div class="label">Fondos Royalty ${R26_ANIO} · 15 comunas · n° de iniciativas no informado</div></div>` : ''}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">
+      ${bloque('Por programa', 'Proyectos aprobados ' + r26Esc(tituloAnios) + ' · n° y monto', D.porProg, D.totalMonto, colP)}
+      ${bloque('Por evento', 'Los mismos ' + D.aprob.length + ' proyectos, agrupados por evento', D.porEv, D.totalMonto, colE)}
+      ${bloque('Por comuna', 'Los mismos ' + D.aprob.length + ' proyectos, por comuna', D.porCom, D.totalMonto, colC)}
+      ${D.anios.length > 1 ? bloque('Por año de aprobación', 'Años seleccionados', D.porAnio, D.totalMonto, () => pal[5]) : ''}
+      ${roy}
+    </div>
+    <p style="font-size:.74rem;opacity:.7;margin-top:12px">“Por programa”, “Por evento”, “Por comuna” y “Por año” son cortes de los mismos proyectos: no se suman entre sí. ${D.incluyeRoy ? 'Royalty (FET/FCMI) es un fondo 2026 y se suma solo cuando 2026 está incluido; la columna n° indica cuántas comunas reciben cada fondo.' : 'El Royalty es un fondo 2026: no se incluye en los años seleccionados.'}</p>`;
+}
+function filasRFin(D) { return { programa: D.porProg, evento: D.porEv, comuna: D.porCom, anio: D.porAnio }; }
+function descargarResumenFinanciadoPDF() { generarPDFConLogoSeguro(generarResumenFinanciadoConLogo, 'Resumen Financiado'); }
+function generarResumenFinanciadoConLogo(jsPDF, logoW, logoH) {
+  const D = datosResumenFinanciado();
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+  doc.setFont('helvetica', 'normal');
+  const mx = 14, pageW = 215.9, pageH = 279.4, cw = pageW - mx * 2;
+  let tx = mx;
+  if (logoW && logoH) { const h = 15, w = h * (logoW / logoH); doc.addImage(`data:image/jpeg;base64,${LOGO_BASE64}`, 'JPEG', mx, 8, w, h); tx = mx + w + 6; }
+  doc.setFont(undefined, 'bold'); doc.setFontSize(14); doc.setTextColor(35, 49, 108); doc.text('SUBDERE en Línea', tx, 13);
+  doc.setFontSize(11); doc.setTextColor(70, 80, 120); doc.text('Resumen Financiado — año de aprobación: ' + D.anios.join(', '), tx, 19.5);
+  doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(110, 110, 110); doc.text(`Generado el ${new Date().toLocaleDateString('es-CL')}`, tx, 25);
+  let y = 30;
+  const cajaL = doc.splitTextToSize(`Filtro aplicado: Año Aprobación = ${D.anios.join(', ')}${(multiselectState['f-anio'] || new Set()).size ? '' : ' (por defecto)'}`, cw - 8);
+  const ch = 6 + cajaL.length * 4;
+  doc.setFillColor(24, 34, 74); doc.setDrawColor(70, 90, 160); doc.roundedRect(mx, y, cw, ch, 1.5, 1.5, 'FD');
+  doc.setFontSize(8); doc.setTextColor(210, 216, 240); doc.text(cajaL, mx + 4, y + 5); y += ch + 5;
+  const kpis = [{ l: 'Total financiado', v: fmtCLP(D.granTotal), c: [86, 180, 233] }, { l: 'Proyectos SUBDERE', v: fmtCLP(D.totalMonto), c: [91, 141, 255] }, { l: 'Iniciativas aprobadas', v: String(D.aprob.length), c: [120, 130, 150] }];
+  if (D.incluyeRoy) kpis.push({ l: 'Fondos Royalty', v: fmtCLP(D.tRoy), c: [0, 158, 115] });
+  const gap = 5, kw = (cw - gap * (kpis.length - 1)) / kpis.length, kh = 20;
+  kpis.forEach((k, i) => { const kx = mx + i * (kw + gap);
+    doc.setFillColor(245, 246, 249); doc.setDrawColor(225, 227, 232); doc.roundedRect(kx, y, kw, kh, 1.5, 1.5, 'FD');
+    doc.setFillColor(...k.c); doc.roundedRect(kx, y, 2.2, kh, 1, 1, 'F');
+    doc.setFontSize(11.5); doc.setTextColor(...k.c); doc.setFont(undefined, 'bold'); doc.text(k.v, kx + 6, y + 11, { maxWidth: kw - 8 });
+    doc.setFont(undefined, 'normal'); doc.setFontSize(7.5); doc.setTextColor(90, 90, 95); doc.text(k.l, kx + 6, y + 16.5, { maxWidth: kw - 8 }); });
+  y += kh + 8;
+  const tabla = (titulo, primera, filas) => {
+    if (y > pageH - 50) { doc.addPage(); y = 14; }
+    doc.setFontSize(10); doc.setTextColor(35, 49, 108); doc.setFont(undefined, 'bold'); doc.text(titulo, mx, y); doc.setFont(undefined, 'normal');
+    const tot = D.totalMonto;
+    doc.autoTable({ startY: y + 3, margin: { left: mx, right: mx },
+      head: [[primera, 'N° proyectos', 'Aporte SUBDERE ($)', '% del total']],
+      body: filas.map(f => [f.k, f.n, fmtCLP(f.monto), tot ? (f.monto / tot * 100).toFixed(1).replace('.', ',') + '%' : '—']),
+      foot: [['TOTAL', String(filas.reduce((a, f) => a + f.n, 0)), fmtCLP(filas.reduce((a, f) => a + f.monto, 0)), tot ? '100%' : '—']],
+      styles: { fontSize: 8, cellPadding: 1.5, halign: 'right' }, columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+      headStyles: { fillColor: [35, 49, 108], textColor: [255, 255, 255] }, footStyles: { fillColor: [226, 230, 244], textColor: [20, 20, 20], fontStyle: 'bold' },
+      didParseCell: d => { if (d.column.index === 0) d.cell.styles.halign = 'left'; } });
+    y = doc.lastAutoTable.finalY + 9;
+  };
+  tabla('Por programa', 'Programa', D.porProg);
+  tabla('Por evento', 'Evento', D.porEv);
+  tabla('Por comuna', 'Comuna', D.porCom);
+  if (D.anios.length > 1) tabla('Por año de aprobación', 'Año', D.porAnio);
+  if (D.incluyeRoy) {
+    if (y > pageH - 40) { doc.addPage(); y = 14; }
+    doc.setFontSize(10); doc.setTextColor(35, 49, 108); doc.setFont(undefined, 'bold'); doc.text('Royalty ' + R26_ANIO, mx, y); doc.setFont(undefined, 'normal');
+    doc.autoTable({ startY: y + 3, margin: { left: mx, right: mx }, head: [['Fondo', 'Comunas', 'Monto ($)']],
+      body: [['FET', R26_ROYALTY.filter(r => r[2]).length, fmtCLP(D.tFET)], ['FCMI', R26_ROYALTY.filter(r => r[3]).length, fmtCLP(D.tFCMI)]],
+      foot: [['TOTAL', '', fmtCLP(D.tRoy)]], styles: { fontSize: 8, cellPadding: 1.5, halign: 'right' }, columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+      headStyles: { fillColor: [35, 49, 108], textColor: [255, 255, 255] }, footStyles: { fillColor: [226, 230, 244], textColor: [20, 20, 20], fontStyle: 'bold' },
+      didParseCell: d => { if (d.column.index === 0) d.cell.styles.halign = 'left'; } });
+    y = doc.lastAutoTable.finalY + 6;
+  }
+  doc.setFontSize(7.5); doc.setTextColor(110, 110, 110);
+  doc.text(doc.splitTextToSize('Los cortes por programa, evento, comuna y año corresponden a los mismos proyectos y no se suman entre sí.' + (D.incluyeRoy ? ' El Royalty (FET y FCMI) se suma al total financiado.' : ''), cw), mx, Math.min(y, pageH - 12));
+  doc.save(`resumen_financiado_${D.anios.join('-')}_${fechaArchivo()}.pdf`);
+}
+function descargarResumenFinanciadoXLS() {
+  const D = datosResumenFinanciado(), FMT = '$#,##0;-$#,##0', wb = XLSX.utils.book_new(), tot = D.totalMonto;
+  const ws0 = XLSX.utils.aoa_to_sheet([
+    ['SUBDERE en Línea — Resumen Financiado'], [`Generado el ${new Date().toLocaleDateString('es-CL')}`], [],
+    ['Filtro aplicado: Año Aprobación', D.anios.join(', ') + ((multiselectState['f-anio'] || new Set()).size ? '' : ' (por defecto)')], [],
+    ['Indicador', 'Valor'], ['Total financiado' + (D.incluyeRoy ? ' (SUBDERE + Royalty)' : ''), D.granTotal], ['Proyectos SUBDERE ($)', D.totalMonto],
+    ['Iniciativas aprobadas (n°)', D.aprob.length], ['Fondos Royalty ($)', D.tRoy]]);
+  ws0['!cols'] = [{ wch: 40 }, { wch: 30 }]; formatearColumnaXLS(ws0, 1, FMT, 6, 7); formatearColumnaXLS(ws0, 1, FMT, 9, 9);
+  XLSX.utils.book_append_sheet(wb, ws0, 'Resumen');
+  const hoja = (nombre, primera, filas) => {
+    const ws = XLSX.utils.aoa_to_sheet([[primera, 'N° proyectos', 'Aporte SUBDERE ($)', '% del total'], ...filas.map(f => [f.k, f.n, f.monto, tot ? f.monto / tot : 0]),
+      ['TOTAL', filas.reduce((a, f) => a + f.n, 0), filas.reduce((a, f) => a + f.monto, 0), tot ? 1 : 0]]);
+    ws['!cols'] = [{ wch: 44 }, { wch: 14 }, { wch: 20 }, { wch: 12 }];
+    formatearColumnaXLS(ws, 2, FMT, 1, filas.length + 1); formatearColumnaXLS(ws, 3, '0.0%', 1, filas.length + 1);
+    XLSX.utils.book_append_sheet(wb, ws, nombre);
+  };
+  hoja('Por Programa', 'Programa', D.porProg); hoja('Por Evento', 'Evento', D.porEv); hoja('Por Comuna', 'Comuna', D.porCom);
+  if (D.anios.length > 1) hoja('Por Año Aprobación', 'Año', D.porAnio);
+  if (D.incluyeRoy) {
+    const wsR = XLSX.utils.aoa_to_sheet([['Provincia', 'Comuna', 'FET ($)', 'FCMI ($)', 'Total ($)'], ...R26_ROYALTY.map(r => [r[0], r[1], r[2], r[3], r[2] + r[3]]), ['TOTAL', '', D.tFET, D.tFCMI, D.tRoy]]);
+    wsR['!cols'] = [{ wch: 12 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 16 }]; [2, 3, 4].forEach(c => formatearColumnaXLS(wsR, c, FMT, 1, R26_ROYALTY.length + 1));
+    XLSX.utils.book_append_sheet(wb, wsR, 'Royalty');
+  }
+  const det = [...D.aprob].sort((a, b) => String(a.comuna).localeCompare(String(b.comuna)) || (b.monto_subdere || 0) - (a.monto_subdere || 0));
+  const wsD = XLSX.utils.aoa_to_sheet([['ID', 'Proyecto', 'Comuna', 'Programa', 'Estado', 'Evento', 'Año aprobación', 'Aporte SUBDERE ($)'],
+    ...det.map(d => [d.id_proyecto ?? '', d.nombre_proyecto ?? '', d.comuna ?? '', d.programa ?? '', d.estado ?? '', d.evento ?? '', d.anio_aprobacion ?? '', d.monto_subdere || 0])]);
+  wsD['!cols'] = [{ wch: 16 }, { wch: 60 }, { wch: 16 }, { wch: 26 }, { wch: 22 }, { wch: 30 }, { wch: 14 }, { wch: 18 }];
+  formatearColumnaXLS(wsD, 7, FMT, 1, det.length); XLSX.utils.book_append_sheet(wb, wsD, 'Proyectos');
+  guardarXLS(wb, `resumen_financiado_${D.anios.join('-')}`);
+}
+
 function renderResumen26() {
   const el = document.getElementById('view-resumen26');
   if (!el) return;
@@ -2722,36 +2874,8 @@ function renderResumen26() {
     porEv.map(x => `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:${colEv(x)}"></span>${r26Esc(x.k)}</td><td class="num">${x.n}</td><td class="num">${fmtCLP(x.monto)}</td></tr>`).join('')}<tr><td><strong>Total 2026</strong></td><td class="num"><strong>${aprob.length}</strong></td><td class="num"><strong>${fmtCLP(totalMonto)}</strong></td></tr></tbody></table>`;
 
 
-  // --- Totales 2026 ---
-  const nombrePrograma = p => ({ 'Programa Mejoramiento de Barrios': 'PMB', 'Programa Tenencia Responsable de Animales de Compañía': 'Tenencia Responsable (TRAC)' }[p] || p);
-  const mapP = new Map();
-  aprob.forEach(d => { const k = nombrePrograma(d.programa); const o = mapP.get(k) || { k, n: 0, monto: 0 }; o.n++; o.monto += d.monto_subdere || 0; mapP.set(k, o); });
-  const porProg = [...mapP.values()].sort((x, y) => y.monto - x.monto);
-  const tRoy = R26_ROYALTY.reduce((a, r) => a + r[2] + r[3], 0), tFET = R26_ROYALTY.reduce((a, r) => a + r[2], 0), tFCMI = R26_ROYALTY.reduce((a, r) => a + r[3], 0);
-  const granTotal = totalMonto + tRoy;
-  const filaT = (x, tot, col) => `<div style="display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 34px minmax(104px,auto);gap:10px;align-items:center;padding:5px 0;font-size:.82rem">
-      <span>${r26Esc(x.k)}</span>
-      <span style="background:rgba(255,255,255,.08);border-radius:6px;height:10px;overflow:hidden"><span style="display:block;height:100%;width:${tot ? Math.max(2, x.monto / tot * 100) : 0}%;background:${col}"></span></span>
-      <span style="text-align:right;opacity:.85">${x.n}</span><span style="text-align:right;font-weight:700">${fmtCLP(x.monto)}</span></div>`;
-  const bloque = (tit, sub, filas, tot, col, totN) => `<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px">
-      <div style="font-weight:700">${tit}</div><div style="font-size:.72rem;opacity:.7;margin-bottom:6px">${sub}</div>
-      ${filas.map(x => filaT(x, tot, col(x))).join('')}
-      <div style="display:grid;grid-template-columns:minmax(120px,1.3fr) 2fr 34px minmax(104px,auto);gap:10px;border-top:1px solid rgba(255,255,255,.18);margin-top:6px;padding-top:7px;font-size:.84rem;font-weight:800"><span>Total</span><span></span><span style="text-align:right">${totN ?? filas.reduce((a, x) => a + x.n, 0)}</span><span style="text-align:right">${fmtCLP(filas.reduce((a, x) => a + x.monto, 0))}</span></div></div>`;
-  const colP = x => palette[porProg.indexOf(x) % palette.length];
-  const colE = x => x.k === 'Sin evento asignado' ? 'rgba(255,255,255,.35)' : palette[porEv.indexOf(x) % palette.length];
-  document.getElementById('r26-totales').innerHTML = `
-    <h2>Totales 2026 — cuánto se ha financiado, por ítem</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:6px 0 16px">
-      <div class="kpi kpi-monto"><div class="value" style="font-size:1.9rem">${fmtCLP(granTotal)}</div><div class="label">TOTAL FINANCIADO 2026 · proyectos SUBDERE + Royalty</div></div>
-      <div class="kpi kpi-monto"><div class="value">${aprob.length}</div><div class="label">Iniciativas aprobadas (proyectos SUBDERE) · ${fmtCLP(totalMonto)}</div></div>
-      <div class="kpi kpi-monto"><div class="value">${fmtCLP(tRoy)}</div><div class="label">Fondos Royalty · 15 comunas · n° de iniciativas no informado</div></div>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">
-      ${bloque('Por programa', 'Proyectos aprobados desde marzo 2026 · n° y monto', porProg, totalMonto, colP)}
-      ${bloque('Por evento', 'Los mismos ' + aprob.length + ' proyectos, agrupados por evento', porEv, totalMonto, colE)}
-      ${bloque('Royalty 2026', 'FET y FCMI · monto por fondo', [{ k: 'FET', n: R26_ROYALTY.filter(r => r[2]).length, monto: tFET }, { k: 'FCMI', n: R26_ROYALTY.filter(r => r[3]).length, monto: tFCMI }], tRoy, () => palette[1], 15)}
-    </div>
-    <p style="font-size:.74rem;opacity:.7;margin-top:12px">“Por programa” y “Por evento” son dos cortes de los mismos proyectos: no se suman entre sí. En Royalty, la columna n° indica cuántas comunas reciben cada fondo. El total 2026 = proyectos SUBDERE aprobados + Royalty.</p>`;
+  // --- Resumen Financiado (cambia con el filtro "Año Aprobación") ---
+  renderResumenFinanciado();
 
   // --- c. IRAL (Tradicional) y PMB IRAL (PMB Tradicional): todo lo postulado en 2026 ---
   const R26_EXCLUIR_IRAL = ['1-B-2026-425', '1-B-2026-385', '4301220701-B-1'];
