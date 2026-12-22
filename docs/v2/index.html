@@ -665,6 +665,28 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
   .filters .result-count{ flex:1 1 100%; margin:0; }
 }
 
+
+/* ---- Productos AT (borrador) ---- */
+.pat-res { display:flex; gap:26px; align-items:center; flex-wrap:wrap; background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:14px; padding:14px 20px; margin:10px 0 14px; }
+.pat-big { font-size:1.9rem; font-weight:700; line-height:1; } .pat-lb { font-size:.72rem; color:var(--ink-dim); margin-top:3px; }
+.pat-track { height:10px; background:rgba(255,255,255,.12); border-radius:6px; overflow:hidden; } .pat-track i { display:block; height:100%; transition:width .25s; }
+.pat-row { background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:12px; margin-bottom:6px; overflow:hidden; }
+.pat-row.open { border-color:#5B8DFF; }
+.pat-hd { display:grid; grid-template-columns:18px minmax(120px,1fr) 150px 1fr 76px 52px; gap:12px; align-items:center; padding:11px 16px; cursor:pointer; }
+.pat-hd:hover { background:rgba(255,255,255,.05); }
+.pat-car { font-size:.7rem; color:#5B8DFF; transition:transform .2s; } .pat-row.open .pat-car { transform:rotate(90deg); }
+.pat-nm { font-weight:700; } .pat-nm small { display:block; font-weight:400; color:var(--ink-dim); font-size:.7rem; }
+.pat-st { display:inline-block; border:1px solid #5B8DFF; color:#9db9ff; background:rgba(91,141,255,.12); border-radius:6px; padding:3px 8px; font-size:.68rem; font-weight:600; text-align:center; }
+.pat-st.ne { border-color:#7a6a5e; color:var(--ink-dim); background:transparent; }
+.pat-flag { display:inline-block; background:#EB3C46; color:#fff; border-radius:10px; font-size:.6rem; padding:1px 7px; margin-left:6px; }
+.pat-bd { display:none; border-top:1px solid var(--border); padding:8px 16px 14px; } .pat-row.open .pat-bd { display:block; }
+.pat-box { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 10px; } .pat-bx { border:1px solid var(--border); border-left:4px solid #213572; border-radius:8px; padding:7px 12px; font-size:.7rem; color:var(--ink-dim); } .pat-bx b { display:block; color:var(--ink); font-size:.82rem; margin-top:1px; }
+.pat-tb { width:100%; border-collapse:collapse; font-size:.78rem; } .pat-tb th { font-size:.68rem; color:var(--ink-dim); text-align:center; padding:6px 4px; border-bottom:1px solid var(--border); } .pat-tb th:first-child, .pat-tb td:first-child { text-align:left; } .pat-tb td { padding:7px 4px; border-bottom:1px solid rgba(255,255,255,.07); text-align:center; }
+.pat-tg { width:26px; height:26px; border-radius:50%; border:2px solid #7a6a5e; background:transparent; cursor:pointer; color:#fff; font-size:.8rem; line-height:1; } .pat-tg.d { background:#0F69B4; border-color:#0F69B4; }
+.pat-ex { font-size:.66rem; border:1px dashed #7a6a5e; background:transparent; color:var(--ink-dim); border-radius:12px; padding:3px 9px; cursor:pointer; } .pat-ex.on { background:#EB3C46; border:1px solid #EB3C46; color:#fff; }
+.pat-cm { display:block; margin-top:4px; width:100%; border:1px solid #EB3C46; border-radius:6px; padding:4px 8px; font-size:.7rem; background:rgba(0,0,0,.2); color:var(--ink); }
+.pat-pf { display:flex; align-items:center; gap:8px; font-size:.74rem; color:var(--ink-dim); } .pat-pf input { border:1px dashed #7a6a5e; border-radius:6px; padding:4px 8px; font-size:.74rem; width:260px; background:rgba(0,0,0,.2); color:var(--ink); }
+.pat-borr { display:inline-block; background:#EB3C46; color:#fff; border-radius:10px; padding:2px 10px; font-size:.68rem; margin-left:8px; vertical-align:middle; }
 </style>
 </head>
 <body>
@@ -706,6 +728,7 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
     <div class="tab" data-view="gr2026">💰 Transf. GR 2026</div>
     <div class="tab" data-view="despliegue">🗺️ Despliegue Territorial</div>
     <div class="tab" data-view="rendiciones">🧾 Rendiciones</div>
+    <div class="tab" data-view="productosat">🧩 Productos AT</div>
 </nav>
 <div class="main-content">
   <div class="filters">
@@ -1209,6 +1232,10 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
     </div>
   </div>
 
+  <div class="view" id="view-productosat">
+    <div class="panel wide panel-gr2026" id="pat-wrap"></div>
+  </div>
+
   <div class="view" id="view-rendiciones">
     <div class="panel wide panel-rend">
       <h2>🧾 Rendiciones — Situación financiera de los proyectos <span id="rf-cinta"></span></h2>
@@ -1340,6 +1367,93 @@ th{ background:rgba(110,160,255,.10) !important; color:#CFE0FF !important; }
 // CONFIGURACIÓN DEL DASHBOARD — listas que cambian con el tiempo.
 // Para agregar un profesional, evento, estado o comuna, edita SOLO este bloque.
 // ========================================================================
+// Productos de las Asistencias Técnicas (catastro PMU y PMB, lluvias 2026) por comuna — pestaña "Productos AT" (BORRADOR)
+const PRODUCTOS_AT = {
+ "Andacollo": [
+  "Reposición Urbanización Sector Vista Oasis",
+  "Reposición Plaza Mina Flor de Té, Sector Casuto",
+  "Mejoramiento Letras Volumétricas Bienvenida Andacollo",
+  "Mejoramiento Veredas el Manzano, Sector el Manzano"
+ ],
+ "Canela": [
+  "Catastro de Daños y Elaboración de Proyectos de Mejoramiento de Plazas de Menor Envergadura, Barrio Alto, las Trancas y Canela Alta",
+  "Catastro de Daños y Elaboración de Proyectos de Mejoramiento de Infraestructura Afectada en los Sistemas de Saneamiento de Huentelauquén Norte",
+  "Catastro de Daños y Elaboración de Proyectos de Mejoramiento de Infraestructura Afectada en los Sistemas de Saneamiento de Huentelauquén Sur"
+ ],
+ "Combarbalá": [
+  "Mejoramiento Plantas de Tratamiento de Aguas Servidas, Sectores de Quilitapia, la Isla y San Marcos",
+  "Mejoramiento Plantas de Tratamiento de Aguas Servidas, Sectores de Cogotí 18, Valle Hermoso y el Sauce",
+  "Mejoramiento Sede Social, Sector de Medialuna",
+  "Mejoramiento Sede Social, Sector Todos los Santos"
+ ],
+ "Coquimbo": [
+  "Mejoramiento Sede Comunitaria Junta de Vecinos Villa Fedeco, la Covico",
+  "Reposición Baños Públicos y Plaza Pedro Pizarro Tongoy",
+  "Mejoramiento PTAS Localidad de Cerrillos",
+  "Reposición Planta de Tratamiento Loteo un Sueño por un Mañana, Sector Pan de Azúcar",
+  "Mejoramiento Centro de Madres Santa Emita"
+ ],
+ "Illapel": [
+  "Mejoramiento Espacio Deportivo Cerrano",
+  "Mejoramiento Plaza Majaditas",
+  "Mejoramiento del Servicio de Agua Potable Rural los Perales de Céspedes"
+ ],
+ "La Higuera": [
+  "Mejoramiento Plaza Mirador, Caleta los Hornos",
+  "Mejoramiento Plaza Quebrada Honda",
+  "Mejoramiento Sede del Adulto Mayor Punta de Choros"
+ ],
+ "La Serena": [
+  "Ampliación y Mejoramiento Sede Bellavista",
+  "Reposición Sede Santa Isabel",
+  "Mejoramiento Sede los Torreones"
+ ],
+ "Los Vilos": [
+  "Ampliación Sistema APR Localidad los Cóndores – Lo Muñoz",
+  "Mejoramiento Sede Social Villa la Isla",
+  "Mejoramiento Gimnasio Techado, los Vilos",
+  "Mejoramiento Colegio Diego de Almagro"
+ ],
+ "Monte Patria": [
+  "Mejoramiento Sede Social Barrio Nuevo el Palqui",
+  "Mejoramiento Plaza Pablo Neruda, Huatulame",
+  "Mejoramiento Áreas Verdes el Peralito"
+ ],
+ "Ovalle": [
+  "Mejoramiento Sistema de Alcantarillado Villa San Miguel, los Nogales",
+  "Mejoramiento Planta de Tratamiento de Aguas Servidas, Santa Cristina",
+  "Mejoramiento de Bodegas Feria Modelo"
+ ],
+ "Paiguano": [
+  "Mejoramiento Plaza de Horcón",
+  "Mejoramiento Sede Adulto Mayor de Horcón",
+  "Mejoramiento Plazuela Montegabriela"
+ ],
+ "Punitaqui": [
+  "Reposición de Infraestructura Dañada de Sala de Exposición de la Minería",
+  "Mejoramiento Cancha de Futbolito de Pasto Sintético los Molinos",
+  "Reposición de Infraestructura Dañada en Edificio de Sala de Televigilancia"
+ ],
+ "Río Hurtado": [
+  "Mejoramiento Pavimento Calle Tabaqueros",
+  "Mejoramiento Centro de Difusión Patrimonial",
+  "Mejoramiento Cubierta y Multicancha Colegio Pichasca",
+  "Mejoramiento Posta Hurtado",
+  "Mejoramiento Internado Hurtado"
+ ],
+ "Salamanca": [
+  "Mejoramiento Camarines Club Deportivo Unión Central Tranquilla, Tranquilla",
+  "Mejoramiento Sede Comunitaria Villa las Encinas",
+  "Mejoramiento Sede Comunitaria Villa los Profesores y Villa las Rosas"
+ ],
+ "Vicuña": [
+  "Reposición PTAS de las Localidades la Calera – Villa el Arrayán",
+  "Mejoramiento Sistema de Tratamiento de Aguas Servidas, Población la Dehesa de la Localidad de Diaguitas",
+  "Mejoramiento Sede Social, Localidad de Villa Puclaro",
+  "Mejoramiento Sede Social, Localidad de Huanta"
+ ]
+};
+const ITEMS_AT = ['Factibilidad', 'Planimetría', 'Especificaciones técnicas', 'Presupuesto'];
 const PROFESIONALES = ["Tamara Huerta", "Romina Canihuante", "Martin Rodriguez", "Carlos Pinto", "Yolanda Moya"];
 // Las 15 comunas reales de la Región de Coquimbo (evita mezclar con filas
 // administrativas como "Delegación Presidencial..." que a veces aparecen
@@ -2884,6 +2998,62 @@ function descargarResumenFinanciadoXLS() {
   XLSX.writeFile(wb, rfinNombreArchivo(D, 'resumen_financiado') + '.xlsx');
 }
 
+// ---------- Productos AT (BORRADOR) ----------
+// Borrador: los avances (casilleros, observaciones "Otros" y profesional) se guardan solo en este navegador.
+// El estado del proyecto de AT viene de SUBDERE en Línea (mismo dato del dashboard).
+const PAT_KEY = 'pat_borrador_v1';
+let PAT_EST = {}, PAT_ABIERTAS = new Set();
+try { PAT_EST = JSON.parse(localStorage.getItem(PAT_KEY) || '{}') || {}; } catch (e) { PAT_EST = {}; }
+function patGuardar() { try { localStorage.setItem(PAT_KEY, JSON.stringify(PAT_EST)); } catch (e) {} }
+function patReg(c) { return PAT_EST[c] || (PAT_EST[c] = { prof: '', p: {} }); }
+function patProd(c, i) { const r = patReg(c); return r.p[i] || (r.p[i] = { s: [0, 0, 0, 0], otros: null }); }
+function patMix(p) { const a = [235, 60, 70], b = [15, 105, 180]; return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * p / 100)).join(',') + ')'; }
+function patProyecto(comuna) {
+  const n = rfinNorm;
+  return RAW_DATA.find(d => d.programa === 'Programa Mejoramiento de Barrios' && /CATASTRO PMU Y PMB/i.test(d.nombre_proyecto || '') && n(d.comuna) === n(comuna)) || null;
+}
+function patCalc(c) {
+  const ps = PRODUCTOS_AT[c], tot = ps.length * ITEMS_AT.length;
+  let d = 0, obs = 0;
+  ps.forEach((_, i) => { const p = patProd(c, i); d += p.s.reduce((a, b) => a + b, 0); if (p.otros !== null) obs++; });
+  return { d, tot, pc: tot ? Math.round(d / tot * 100) : 0, obs };
+}
+function renderProductosAT() {
+  const el = document.getElementById('pat-wrap');
+  if (!el) return;
+  const comunas = Object.keys(PRODUCTOS_AT);
+  let D_ = 0, T_ = 0, O = 0, NP = 0;
+  const filas = comunas.map(c => {
+    const k = patCalc(c), pr = patProyecto(c), reg = patReg(c), ab = PAT_ABIERTAS.has(c);
+    D_ += k.d; T_ += k.tot; if (k.obs) O++; NP += PRODUCTOS_AT[c].length;
+    const cc = accesoEsc(JSON.stringify(c));
+    const prods = ab ? PRODUCTOS_AT[c].map((nom, i) => { const p = patProd(c, i), dd = p.s.reduce((a, b) => a + b, 0) * 25;
+      return `<tr><td>${accesoEsc(nom)}</td>${p.s.map((v, j) => `<td><button class="pat-tg ${v ? 'd' : ''}" onclick="patTogglei(${cc},${i},${j})" title="${accesoEsc(ITEMS_AT[j])}">${v ? '✓' : ''}</button></td>`).join('')}
+        <td><button class="pat-ex ${p.otros !== null ? 'on' : ''}" onclick="patOtros(${cc},${i})">${p.otros !== null ? 'Observado' : '+ Observar'}</button>${p.otros !== null ? `<input class="pat-cm" placeholder="Describir observación…" value="${accesoEsc(p.otros)}" onchange="patObs(${cc},${i},this.value)">` : ''}</td>
+        <td style="min-width:150px"><div style="display:flex;align-items:center;gap:6px"><div class="pat-track" style="flex:1;height:8px"><i style="width:${dd}%;background:${patMix(dd)}"></i></div><b style="font-size:.72rem;width:34px;text-align:right">${dd}%</b></div></td></tr>`; }).join('') : '';
+    return `<div class="pat-row ${ab ? 'open' : ''}"><div class="pat-hd" onclick="patAbrir(${cc})"><span class="pat-car">▶</span>
+      <div class="pat-nm">${accesoEsc(c)}<small>${PRODUCTOS_AT[c].length} productos${reg.prof ? ' · ' + accesoEsc(reg.prof) : ' · profesional por asignar'}</small></div>
+      <div><span class="pat-st ${pr ? '' : 'ne'}">${pr ? accesoEsc(pr.estado) : 'Sin proyecto en SUBDERE'}</span></div>
+      <div><div class="pat-track"><i style="width:${k.pc}%;background:${patMix(k.pc)}"></i></div></div>
+      <div style="text-align:right;font-size:.72rem;color:var(--ink-dim)">${k.d}/${k.tot}${k.obs ? `<span class="pat-flag">${k.obs} obs.</span>` : ''}</div><div style="text-align:right;font-weight:700">${k.pc}%</div></div>
+      <div class="pat-bd"><div class="pat-box"><div class="pat-bx">Proyecto SUBDERE en Línea<b>${pr ? accesoEsc(pr.id_proyecto) : '—'}</b></div><div class="pat-bx">Estado<b>${pr ? accesoEsc(pr.estado) : '—'}</b></div><div class="pat-bx">Monto SUBDERE<b>${pr ? fmtCLP(pr.monto_subdere || 0) : '—'}</b></div>
+        <div class="pat-bx" style="flex:1;min-width:220px">Desarrollo de la comuna (proyecto AT)<div class="pat-track" style="margin-top:6px"><i style="width:${k.pc}%;background:${patMix(k.pc)}"></i></div><b>${k.pc}%</b></div></div>
+        <div class="pat-pf">Profesional a cargo: <input value="${accesoEsc(reg.prof)}" placeholder="Por asignar (nombre y cargo)" onchange="patProf(${cc},this.value)"></div>
+        <table class="pat-tb"><tr><th>Producto</th>${ITEMS_AT.map(x => `<th>${accesoEsc(x)}</th>`).join('')}<th>Otros</th><th>Desarrollo del producto</th></tr>${prods}</table></div></div>`;
+  }).join('');
+  const g = T_ ? Math.round(D_ / T_ * 100) : 0;
+  el.innerHTML = `<h2>🧩 Seguimiento de productos — Asistencias Técnicas Catástrofe 2026 <span class="pat-borr">BORRADOR</span></h2>
+    <p style="font-size:.78rem;color:var(--ink-dim);margin:2px 0 4px">Productos a desarrollar por comuna y avance de sus 4 ítems (Factibilidad, Planimetría, Especificaciones técnicas, Presupuesto). “Otros” es solo una observación excepcional y no cuenta en el %. Todos los productos pesan igual. <strong>Borrador:</strong> los casilleros se guardan solo en este navegador; el estado del proyecto viene de SUBDERE en Línea.</p>
+    <div class="pat-res"><div><div class="pat-big">${g}%</div><div class="pat-lb">Cumplimiento global</div></div><div><div class="pat-big" style="font-size:1.4rem">${D_} / ${T_}</div><div class="pat-lb">Ítems desarrollados</div></div><div><div class="pat-big" style="font-size:1.4rem;color:#EB3C46">${O}</div><div class="pat-lb">Comunas con observación</div></div>
+      <div style="flex:1;min-width:200px"><div class="pat-track"><i style="width:${g}%;background:${patMix(g)}"></i></div><div class="pat-lb">${comunas.length} comunas · ${NP} productos</div></div></div>${filas}
+    <div class="pat-lb" style="margin-top:10px">Casillero vacío = Pendiente · azul ✓ = Desarrollado · rojo = observación excepcional (Otros). Barra: rojo (0%) → azul (100%).</div>`;
+}
+function patAbrir(c) { PAT_ABIERTAS.has(c) ? PAT_ABIERTAS.delete(c) : PAT_ABIERTAS.add(c); renderProductosAT(); }
+function patTogglei(c, i, j) { const p = patProd(c, i); p.s[j] = p.s[j] ? 0 : 1; patGuardar(); renderProductosAT(); }
+function patOtros(c, i) { const p = patProd(c, i); p.otros = p.otros === null ? '' : null; patGuardar(); renderProductosAT(); }
+function patObs(c, i, v) { patProd(c, i).otros = v; patGuardar(); }
+function patProf(c, v) { patReg(c).prof = v; patGuardar(); renderProductosAT(); }
+
 function renderResumen26() {
   const el = document.getElementById('view-resumen26');
   if (!el) return;
@@ -2990,6 +3160,7 @@ function renderAll() {
   renderTrazabilidad();
   renderGR2026();
   renderResumen26();
+  renderProductosAT();
   if (typeof renderDespliegue === 'function') renderDespliegue();
 }
 
